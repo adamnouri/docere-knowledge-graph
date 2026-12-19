@@ -293,14 +293,19 @@ test.describe('Docere 3D Knowledge Graph E2E & Performance', () => {
 
     await (await getModeButton(page, 'Intervention')).click();
     const studentSelect = await getStudentSelect(page);
-    const optionValues = await studentSelect.locator('option').evaluateAll((opts) =>
-      opts.map((opt) => (opt as HTMLOptionElement).value),
+    const options = await studentSelect.locator('option').evaluateAll((opts) =>
+      opts.map((opt) => ({
+        value: (opt as HTMLOptionElement).value,
+        label: opt.textContent ?? '',
+      })),
     );
-    const firstStudentValue = optionValues.find((v) => v !== '' && v !== 'all');
-    if (firstStudentValue) {
-      await studentSelect.selectOption(firstStudentValue);
+    const interventionStudent =
+      options.find((opt) => /call-stack|noah|support/i.test(opt.label)) ??
+      options.find((opt) => opt.value !== '' && opt.value !== 'all');
+    if (interventionStudent) {
+      await studentSelect.selectOption(interventionStudent.value);
     }
-    await page.waitForTimeout(450);
+    await page.waitForTimeout(500);
     await page.screenshot({
       path: path.join(screenshotsDir, 'intervention-mode.png'),
       fullPage: true,
