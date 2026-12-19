@@ -2,17 +2,54 @@ import {
   Component,
   type KeyboardEvent,
   type ReactNode,
+  type RefObject,
   useCallback,
+  useLayoutEffect,
+  useRef,
   useState,
 } from 'react';
-import { Canvas } from '@react-three/fiber';
+import { Canvas, useThree } from '@react-three/fiber';
 import { isWebGLAvailable } from '../graphics/projectionUtils';
 import type { KnowledgeGraphCanvasProps } from '../types/contracts';
+import type { CameraProjectionMode } from '../types/viewmodel';
 import { AccessibleGraphFallback } from './AccessibleGraphFallback';
 import { CameraRig } from './CameraRig';
 import { ConceptEdges } from './ConceptEdges';
 import { ConceptLabels } from './ConceptLabels';
 import { ConceptNodes } from './ConceptNodes';
+
+function WebGLContextMonitor({
+  projectionModeRef,
+  onContextLost,
+}: {
+  projectionModeRef: RefObject<CameraProjectionMode>;
+  onContextLost: () => void;
+}) {
+  const gl = useThree((state) => state.gl);
+
+  useLayoutEffect(() => {
+    let active = true;
+    const canvasEl = gl.domElement;
+
+    const handleLost = (event: Event) => {
+      // Ignore intentional forceContextLoss() emitted when unmounting <Canvas>
+      // (such as switching to 'accessible2d').
+      if (!active || projectionModeRef.current === 'accessible2d') {
+        return;
+      }
+      event.preventDefault();
+      onContextLost();
+    };
+
+    canvasEl.addEventListener('webglcontextlost', handleLost);
+    return () => {
+      active = false;
+      canvasEl.removeEventListener('webglcontextlost', handleLost);
+    };
+  }, [gl, projectionModeRef, onContextLost]);
+
+  return null;
+}
 
 interface WebGLErrorBoundaryProps {
   onError: () => void;
@@ -62,7 +99,21 @@ export function KnowledgeGraphCanvas({
 }: KnowledgeGraphCanvasProps) {
   const [webglSupported] = useState<boolean>(() => isWebGLAvailable());
   const [webglRuntimeFailed, setWebglRuntimeFailed] = useState(false);
+  const [prevProjectionMode, setPrevProjectionMode] =
+    useState<CameraProjectionMode>(projectionMode);
   const [hoveredConceptId, setHoveredConceptId] = useState<string | null>(null);
+  const projectionModeRef = useRef<CameraProjectionMode>(projectionMode);
+
+  if (prevProjectionMode !== projectionMode) {
+    setPrevProjectionMode(projectionMode);
+    if (webglRuntimeFailed && projectionMode !== 'accessible2d') {
+      setWebglRuntimeFailed(false);
+    }
+  }
+
+  useLayoutEffect(() => {
+    projectionModeRef.current = projectionMode;
+  }, [projectionMode]);
 
   const handleHoverConcept = useCallback((conceptId: string | null) => {
     setHoveredConceptId(conceptId);
@@ -140,18 +191,12 @@ export function KnowledgeGraphCanvas({
             powerPreference: 'high-performance',
           }}
           onPointerMissed={() => onSelectConcept(null)}
-          onCreated={({ gl }) => {
-            const canvasEl = gl.domElement;
-            const onLost = (e: Event) => {
-              e.preventDefault();
-              setWebglRuntimeFailed(true);
-            };
-            canvasEl.addEventListener('webglcontextlost', onLost, {
-              once: true,
-            });
-          }}
           style={{ width: '100%', height: '100%', display: 'block' }}
         >
+          <WebGLContextMonitor
+            projectionModeRef={projectionModeRef}
+            onContextLost={handleWebGLFailure}
+          />
           <color attach="background" args={['#0b1020']} />
           <fog attach="fog" args={['#0b1020', 40, 92]} />
 
