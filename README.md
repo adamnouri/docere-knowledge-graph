@@ -2,6 +2,8 @@
 
 An open-source, interactive **3D educational knowledge graph** built with **React**, **TypeScript**, **Three.js**, **React Three Fiber**, and **Tailwind CSS** to visualize computer science curriculum prerequisites, student mastery states, and teacher-reviewable instructional interventions.
 
+**Live Demo:** https://adamnouri.github.io/docere-knowledge-graph/
+
 > [!IMPORTANT]
 > **Synthetic Data & Non-Affiliation Notice**
 > - **100% Synthetic Data:** All classrooms, curriculum concepts, student profiles, mastery scores, and learning memories bundled in this repository are completely fictional and generated solely for demonstration and academic study. No real student records or PII are included.
