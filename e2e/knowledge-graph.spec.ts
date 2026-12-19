@@ -60,20 +60,25 @@ async function assertCanvasHealthy(page: Page): Promise<{ width: number; height:
   const canvas = page.locator('canvas').first();
   await expect(canvas).toBeVisible({ timeout: 15000 });
 
-  const metrics = await canvas.evaluate((el) => {
-    const rect = el.getBoundingClientRect();
-    return {
-      cssWidth: rect.width,
-      cssHeight: rect.height,
-      bufferWidth: el.width,
-      bufferHeight: el.height,
-    };
-  });
-
-  expect(metrics.cssWidth).toBeGreaterThan(300);
-  expect(metrics.cssHeight).toBeGreaterThan(250);
-  expect(metrics.bufferWidth).toBeGreaterThan(0);
-  expect(metrics.bufferHeight).toBeGreaterThan(0);
+  let metrics = { cssWidth: 0, cssHeight: 0, bufferWidth: 0, bufferHeight: 0 };
+  await expect
+    .poll(
+      async () => {
+        metrics = await canvas.evaluate((el) => {
+          const canvasEl = el as HTMLCanvasElement;
+          const rect = canvasEl.getBoundingClientRect();
+          return {
+            cssWidth: rect.width,
+            cssHeight: rect.height,
+            bufferWidth: canvasEl.width,
+            bufferHeight: canvasEl.height,
+          };
+        });
+        return metrics.cssWidth > 300 && metrics.cssHeight > 250 && metrics.bufferWidth > 300;
+      },
+      { timeout: 10000, message: 'Expected R3F canvas to resize beyond default 300x150' },
+    )
+    .toBe(true);
 
   const cssAspect = metrics.cssWidth / metrics.cssHeight;
   const bufferAspect = metrics.bufferWidth / metrics.bufferHeight;
